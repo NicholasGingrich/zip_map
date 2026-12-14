@@ -11,6 +11,27 @@ ZIP_PARQUET_PATH = "/tmp/zip_code_boundaries.parquet"
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
+# Ten most populous US cities (Census Vintage 2025 estimates), plus San Francisco and Orlando,
+# added by request. (Washington DC is left off: it already has its own state-level label.)
+# Each entry: (name, lat, lon, ha, va, dx, dy, leader). The label sits next to the dot, nudged by
+# (dx, dy) points and anchored by ha/va. Set leader=True to draw a thin line from the dot to the
+# label (useful if a label has to be pushed further away). All cities are in the contiguous US, so
+# none of the AK/HI/PR geometry shifts apply.
+TOP_CITIES = [
+    ("New York",       40.7128,  -74.0060, "right",  "center", -23, 16, True),
+    ("Philadelphia",   39.9526,  -75.1652, "right",  "center", -7,  3, False),
+    ("Chicago",        41.8781,  -87.6298, "right",  "center", -6, -3, False),
+    ("Houston",        29.7604,  -95.3698, "right",  "center", -7,  0, False),
+    ("Dallas",         32.7767,  -96.7970, "left",   "center",  7,  0, False),
+    ("Fort Worth",     32.7555,  -97.3308, "right",  "center", -7,  0, False),
+    ("San Antonio",    29.4241,  -98.4936, "center", "top",     0, -7, False),
+    ("Phoenix",        33.4484, -112.0740, "center", "top",     0, -7, False),
+    ("San Diego",      32.7157, -117.1611, "right",  "center", -7, -2, False),
+    ("Los Angeles",    34.0522, -118.2437, "right",  "center", -48, 0, True),
+    ("San Francisco",  37.7749, -122.4194, "right",  "center", -11, 0, False),
+    ("Orlando",        28.5383,  -81.3792, "left",   "center", 28,  0, True),
+]
+
 # -----------------------------
 # Helper functions
 # -----------------------------
@@ -334,6 +355,31 @@ def generate_map(
             row.label_x, row.label_y, row["STATE_ABBR"],
             fontsize=10, fontweight="bold", ha="center", va="center", zorder=6
         )
+
+    # City markers: a dot with its name beside it (above fills, borders, state labels)
+    logger.info("Plotting top city markers")
+    from shapely.geometry import Point
+    city_pts = gpd.GeoSeries(
+        [Point(lon, lat) for _, lat, lon, *_ in TOP_CITIES], crs="EPSG:4326"
+    ).to_crs(gdf.crs)
+    for (name, _, _, ha, va, dx, dy, leader), cpt in zip(TOP_CITIES, city_pts):
+        ax.annotate(
+            name,
+            xy=(cpt.x, cpt.y),
+            xytext=(dx, dy),
+            textcoords="offset points",
+            ha=ha, va=va,
+            fontsize=8, fontweight="normal", color="#111111",
+            arrowprops=(
+                dict(arrowstyle="-", color="#333333", linewidth=0.6, shrinkA=1, shrinkB=2)
+                if leader else None
+            ),
+            zorder=8,
+        )
+    ax.scatter(
+        city_pts.x, city_pts.y,
+        s=30, c="black", edgecolors="none", linewidths=0, zorder=9,
+    )
 
     # Final styling
     logger.info("Applying final styling")
