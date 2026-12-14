@@ -205,7 +205,7 @@ if st.session_state.trigger_generate:
     with st.spinner("Validating column names..."):
         try:
             sheet_name_final = None if sheet_name_label == "" else sheet_name_label
-            preview_df_dict = pd.read_excel(excel_file, nrows=0, sheet_name=[sheet_name_final])
+            preview_df_dict = pd.read_excel(excel_file, nrows=0, sheet_name=[sheet_name_final if sheet_name_final else 0])
             preview_df = next(iter(preview_df_dict.values()))
             columns_lower = [c.strip().lower() for c in preview_df.columns]
             validation_errors = []
